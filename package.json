@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "assets": "python blender/build_assets.py public/models"
+    "assets": "python blender/build_assets.py src/models"
   },
   "repository": {
     "type": "git",

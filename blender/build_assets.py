@@ -6,8 +6,8 @@ aircraft, street furniture, vegetation, pedestrian body parts) procedurally
 with Blender's Python API and exports each one as a binary glTF (.glb).
 
 Run with a Blender build (or the `bpy` wheel):
-    blender -b -P blender/build_assets.py -- public/models
-    python blender/build_assets.py public/models          # with pip bpy
+    blender -b -P blender/build_assets.py -- src/models
+    python blender/build_assets.py src/models          # with pip bpy
 
 Conventions
   * Blender +Y is "forward"  ->  glTF / three.js -Z.
@@ -28,7 +28,7 @@ from mathutils import Vector, Matrix, Euler
 random.seed(1337)
 
 argv = sys.argv
-OUT = argv[argv.index("--") + 1] if "--" in argv else (argv[1] if len(argv) > 1 and not argv[1].endswith(".py") else "public/models")
+OUT = argv[argv.index("--") + 1] if "--" in argv else (argv[1] if len(argv) > 1 and not argv[1].endswith(".py") else "src/models")
 OUT = os.path.abspath(OUT)
 os.makedirs(OUT, exist_ok=True)
 

@@ -11,12 +11,24 @@ const FILES = [
 
 export const assets = { models: {}, merged: {} };
 
+// The Blender GLBs are bundled into the script (base64) so the game runs from a
+// single page wherever it is hosted, with no extra file requests.
+const SOURCES = import.meta.glob('./models/*.glb', { query: '?inline', import: 'default', eager: true });
+
+function decode(dataUrl) {
+  const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
 export async function loadAssets(onProgress) {
   const loader = new GLTFLoader();
-  const base = (import.meta.env && import.meta.env.BASE_URL) || './';
   let done = 0;
   await Promise.all(FILES.map(async (name) => {
-    const gltf = await loader.loadAsync(`${base}models/${name}.glb`);
+    const src = SOURCES[`./models/${name}.glb`];
+    if (!src) throw new Error(`missing model ${name}`);
+    const gltf = await loader.parseAsync(decode(src), '');
     const root = gltf.scene;
     root.traverse((o) => {
       if (o.isMesh) {

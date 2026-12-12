@@ -43,7 +43,10 @@ class Game {
   async init() {
     const ui = this.ui;
     const step = async (p, text) => { ui.setLoading(p, text); await tick(); };
-    await step(0.02, 'Starting renderer…');
+    await step(0.02, 'Initialising physics…');
+    this.physics = new Physics();
+    await this.physics.init();
+    await step(0.05, 'Starting renderer…');
     this.renderer = new Renderer(document.getElementById('app'));
     this.renderer.applyQuality(settings.quality);
     this.renderer.setFov(settings.fov);
@@ -51,9 +54,6 @@ class Game {
     this.camera = this.renderer.camera;
     this.input = new Input(this.renderer.renderer.domElement);
 
-    await step(0.05, 'Initialising physics…');
-    this.physics = new Physics();
-    await this.physics.init();
 
     await step(0.1, 'Loading Blender assets…');
     await loadAssets((p, name) => ui.setLoading(0.1 + p * 0.25, `Loading model: ${name}`));
@@ -478,5 +478,8 @@ const game = new Game();
 window.__chaos = game;
 game.init().catch((e) => {
   console.error(e);
-  game.ui.showError('Failed to start: ' + (e && e.message ? e.message : e));
+  const msg = e && e.message ? e.message : String(e);
+  game.ui.showError(/WebGL/i.test(msg)
+    ? 'CHAOS PROTOCOL needs WebGL 2. Turn on hardware acceleration in your browser settings, or try a desktop browser.'
+    : 'Failed to start: ' + msg);
 });

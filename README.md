@@ -66,13 +66,13 @@ and medics attend to the injured.
 
 ## Blender asset pipeline
 
-`blender/build_assets.py` models every GLB in `public/models/` procedurally: the Chaos
+`blender/build_assets.py` models every GLB in `src/models/` procedurally: the Chaos
 Gun, cars, bus, trucks, emergency vehicles, airliner, street furniture, trees and the
 articulated pedestrian rig. To rebuild them:
 
 ```bash
 pip install bpy            # Blender as a Python module (Python 3.13 for bpy 5.x)
-python blender/build_assets.py public/models
+python blender/build_assets.py src/models
 ```
 
 Textures (facade atlas, asphalt, sidewalks, grass, water normals, smoke and flame) and
