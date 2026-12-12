@@ -534,8 +534,9 @@ export class BuildingManager {
         else if (s.hp[i] < s.maxHp[i]) { s.hp[i] = s.maxHp[i]; s.batch.info.setZ(s.inst[i], 0); s.batch.dirtyInfo = true; }
       }
     }
-    this.restoreQueue.sort((a, b) => a[2] - b[2]);
-    if (instant) { while (this.restoreQueue.length) this._restoreOne(this.restoreQueue.shift()); this._flushRestore(); }
+    // highest floors first in the array so pop() rebuilds bottom-up in O(1)
+    this.restoreQueue.sort((a, b) => b[2] - a[2]);
+    if (instant) { while (this.restoreQueue.length) this._restoreOne(this.restoreQueue.pop()); this._flushRestore(); }
   }
 
   _restoreOne([s, i]) {
@@ -582,7 +583,7 @@ export class BuildingManager {
     }
     if (this.restoreQueue.length) {
       const per = Math.max(30, Math.ceil(this.restoreQueue.length / 90));
-      for (let k = 0; k < per && this.restoreQueue.length; k++) this._restoreOne(this.restoreQueue.shift());
+      for (let k = 0; k < per && this.restoreQueue.length; k++) this._restoreOne(this.restoreQueue.pop());
       if (!this.restoreQueue.length) this._flushRestore();
     }
     for (const b of this.batches.values()) {

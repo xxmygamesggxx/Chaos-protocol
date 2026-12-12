@@ -23,7 +23,8 @@ const _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 const _s = new THREE.Vector3();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-const OWN_MATS = new Set(['Paint', 'PaintSecondary', 'SirenRed', 'SirenBlue', 'HeadLight', 'TailLight']);
+const _X = new THREE.Vector3(1, 0, 0);
+const _one = new THREE.Vector3(1, 1, 1);
 
 function buildTemplate(name) {
   const root = assets.models[name];
@@ -42,8 +43,32 @@ function buildTemplate(name) {
     if (!groupsByMat.has(key)) groupsByMat.set(key, { material: o.material, geos: [], names: [] });
     groupsByMat.get(key).geos.push(g.index ? g.toNonIndexed() : g);
   });
-  const body = [];
-  for (const [name2, { material, geos }] of groupsByMat) body.push({ name: name2, material, geometry: mergeGeometries(geos, false) });
+  // Collapse parts into few draws: one vertex-coloured opaque body (paint marked per
+  // vertex so each car can be recoloured), shared glass, one lights mesh, sirens.
+  const opaque = [], lights = [], sirens = [];
+  let glass = null;
+  const colorize = (g, col) => {
+    const c = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < c.length; i += 3) { c[i] = col.r; c[i + 1] = col.g; c[i + 2] = col.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return g;
+  };
+  const paintCode = [];
+  for (const [name2, { material, geos }] of groupsByMat) {
+    const merged = mergeGeometries(geos, false);
+    if (name2 === 'Glass') glass = { geometry: merged, material };
+    else if (name2 === 'HeadLight' || name2 === 'TailLight') lights.push(colorize(merged, name2 === 'HeadLight' ? new THREE.Color(1, 0.94, 0.82) : new THREE.Color(1, 0.06, 0.03)));
+    else if (name2 === 'SirenRed' || name2 === 'SirenBlue') sirens.push({ name: name2, material, geometry: merged });
+    else {
+      opaque.push(colorize(merged, material.color));
+      paintCode.push(name2 === 'Paint' ? 1 : name2 === 'PaintSecondary' ? 2 : 0);
+    }
+  }
+  const body = mergeGeometries(opaque, false);
+  const paint = new Uint8Array(body.attributes.position.count);
+  let off = 0;
+  opaque.forEach((g, k) => { paint.fill(paintCode[k], off, off + g.attributes.position.count); off += g.attributes.position.count; });
+  const lightGeo = lights.length ? mergeGeometries(lights, false) : null;
   // wheels: merge parts with vertex colours from their material colour
   root.traverse((o) => {
     if (!o.name || !o.name.startsWith('Wheel_') || o.isMesh) return;
@@ -63,7 +88,7 @@ function buildTemplate(name) {
     const pos = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
     wheels.push({ name: o.name, geometry: mergeGeometries(parts, false), pos });
   });
-  return { body, wheels };
+  return { body, paint, glass, lightGeo, sirens, wheels };
 }
 
 export class VehicleManager {
@@ -72,6 +97,10 @@ export class VehicleManager {
     this.list = [];
     this.templates = {};
     this.wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.5 });
+    this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.45, name: 'VehicleBody' });
+    this.lightMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, name: 'VehicleLights' });
+    this.wreckMat = new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 1, metalness: 0.2 });
+    this.wheelMeshes = new Map();
     for (const n of Object.keys(VEHICLE_DEFS)) this.templates[n] = buildTemplate(n);
     this.parkedTypes = {};
     this.parked = [];
@@ -79,6 +108,23 @@ export class VehicleManager {
     this.alarmCount = 0;
     this.incidents = [];
     this.dispatchCooldown = 0;
+  }
+
+  wheelMesh(type, k, w) {
+    const key = type + ':' + k;
+    let im = this.wheelMeshes.get(key);
+    if (!im) {
+      const N = 160;
+      im = new THREE.InstancedMesh(w.geometry, this.wheelMat, N);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+      for (let i = 0; i < N; i++) im.setMatrixAt(i, ZERO);
+      im.userData.free = [];
+      for (let i = N - 1; i >= 0; i--) im.userData.free.push(i);
+      this.game.scene.add(im);
+      this.wheelMeshes.set(key, im);
+    }
+    return im;
   }
 
   // ---------------------------------------------------------------- creation
@@ -92,24 +138,23 @@ export class VehicleManager {
     visual.position.set(0, -def.cy, -(def.zOff || 0));
     group.add(visual);
     const bodyMeshes = [];
-    for (const part of tpl.body) {
-      let mat = part.material;
-      if (OWN_MATS.has(part.name)) { mat = mat.clone(); mats[part.name] = mat; }
-      if (part.name === 'Paint') mat.color.set(color);
-      if (part.name === 'PaintSecondary' && def.secondary) mat.color.set(def.secondary);
-      const m = new THREE.Mesh(part.geometry, mat);
-      m.castShadow = true; m.receiveShadow = true;
-      visual.add(m);
-      bodyMeshes.push(m);
+    // per-car copy of the body so paint colour and dents are its own
+    const geo = tpl.body.clone();
+    const vcol = geo.attributes.color, c1 = new THREE.Color(color), c2 = new THREE.Color(def.secondary ?? color);
+    for (let i = 0; i < tpl.paint.length; i++) if (tpl.paint[i]) { const c = tpl.paint[i] === 1 ? c1 : c2; vcol.setXYZ(i, c.r, c.g, c.b); }
+    const bodyMesh = new THREE.Mesh(geo, this.bodyMat);
+    bodyMesh.userData.ownGeo = true;
+    bodyMeshes.push(bodyMesh);
+    if (tpl.glass) bodyMeshes.push(new THREE.Mesh(tpl.glass.geometry, tpl.glass.material));
+    if (tpl.lightGeo) { const lm = new THREE.Mesh(tpl.lightGeo, this.lightMat); lm.userData.lights = true; bodyMeshes.push(lm); }
+    for (const sp of tpl.sirens) {
+      const mat = sp.material.clone(); mats[sp.name] = mat;
+      bodyMeshes.push(new THREE.Mesh(sp.geometry, mat));
     }
-    const wheels = [];
-    for (const w of tpl.wheels) {
-      const m = new THREE.Mesh(w.geometry, this.wheelMat);
-      m.position.copy(w.pos);
-      m.castShadow = true;
-      visual.add(m);
-      wheels.push(m);
-    }
+    for (const m of bodyMeshes) { m.castShadow = true; m.receiveShadow = true; visual.add(m); }
+    // wheels live in shared instanced meshes (one per vehicle type & wheel)
+    const wheels = tpl.wheels.map((w, k) => ({ im: this.wheelMesh(type, k, w), slot: -1, pos: w.pos }));
+    for (const w of wheels) w.slot = w.im.userData.free.pop() ?? -1;
     group.quaternion.setFromAxisAngle(Y, heading);
     group.position.copy(pos).add(new THREE.Vector3(0, def.cy, opts.dynamic ? (def.zOff || 0) : 0).applyQuaternion(group.quaternion));
     this.game.scene.add(group);
@@ -146,6 +191,8 @@ export class VehicleManager {
     this.game.physics.removeBody(v.body);
     this.game.scene.remove(v.group);
     for (const m of Object.values(v.mats)) m.dispose();
+    for (const w of v.wheels) if (w.slot >= 0) { w.im.setMatrixAt(w.slot, ZERO); w.im.instanceMatrix.needsUpdate = true; w.im.userData.free.push(w.slot); w.slot = -1; }
+    for (const m of v.bodyMeshes) if (m.userData.ownGeo) m.geometry.dispose();
     if (v.sirenSound) { v.sirenSound.stop(); v.sirenSound = null; }
     if (v.crew) for (const p of v.crew) this.game.peds.remove(p);
   }
@@ -466,13 +513,7 @@ export class VehicleManager {
     v.body.applyImpulse({ x: (Math.random() - 0.5) * 4 * v.body.mass(), y: 7 * v.body.mass(), z: (Math.random() - 0.5) * 4 * v.body.mass() }, true);
     v.body.applyTorqueImpulse({ x: (Math.random() - 0.5) * v.body.mass() * 6, y: 0, z: (Math.random() - 0.5) * v.body.mass() * 6 }, true);
     // charred look
-    for (const m of v.bodyMeshes) {
-      const mat = m.material.clone();
-      if (mat.color) mat.color.multiplyScalar(0.12);
-      mat.roughness = 1; mat.metalness = 0.2;
-      if (mat.emissive) mat.emissiveIntensity = 0;
-      m.material = mat;
-    }
+    for (const m of v.bodyMeshes) m.material = this.wreckMat;
     this.game.fx.addFire(p, 1.2, { life: 45, size: 2.2, attach: () => (v.dead ? null : v.group.position) });
     this.game.stats.vehiclesDestroyed++;
     if (v.sirenSound) { v.sirenSound.stop(); v.sirenSound = null; }
@@ -591,6 +632,7 @@ export class VehicleManager {
     this.time += dt;
     const cam = this.game.camera.position;
     const night = this.game.weather ? this.game.weather.night : 0;
+    this.lightMat.color.setScalar(0.9 + night * 2.5);
     for (let k = this.list.length - 1; k >= 0; k--) {
       const v = this.list[k];
       if (v.state === 'traffic' || v.state === 'emergency') this.updateTraffic(v, dt);
@@ -622,18 +664,26 @@ export class VehicleManager {
         }
       }
       // wheels
-      for (const w of v.wheels) w.rotation.x = -v.wheelRot;
+      if (v.group.visible) {
+        v.group.updateMatrixWorld();
+        _q.setFromAxisAngle(_X, -v.wheelRot);
+        for (const w of v.wheels) {
+          if (w.slot < 0) continue;
+          _m.compose(w.pos, _q, _one).premultiply(v.visual.matrixWorld);
+          w.im.setMatrixAt(w.slot, _m); w.im.instanceMatrix.needsUpdate = true;
+        }
+      }
       // sirens & lights
       if (v.mats.SirenRed && (v.state === 'emergency' || v.state === 'responding')) {
         const ph = Math.floor(this.time * 6) % 2;
         v.mats.SirenRed.emissiveIntensity = ph ? 8 : 0.2;
         if (v.mats.SirenBlue) v.mats.SirenBlue.emissiveIntensity = ph ? 0.2 : 8;
       } else if (v.mats.SirenRed) { v.mats.SirenRed.emissiveIntensity = 0.3; if (v.mats.SirenBlue) v.mats.SirenBlue.emissiveIntensity = 0.3; }
-      if (v.mats.HeadLight) v.mats.HeadLight.emissiveIntensity = v.state === 'wreck' ? 0 : 0.6 + night * 5;
-      if (v.mats.TailLight) v.mats.TailLight.emissiveIntensity = v.state === 'wreck' ? 0 : 0.6 + night * 2.5;
       // distance LOD
       const d2 = v.group.position.distanceToSquared(cam);
-      v.group.visible = d2 < 900 * 900;
+      const vis = d2 < 900 * 900;
+      if (!vis && v.group.visible) for (const w of v.wheels) if (w.slot >= 0) { w.im.setMatrixAt(w.slot, ZERO); w.im.instanceMatrix.needsUpdate = true; }
+      v.group.visible = vis;
       const shadows = d2 < 180 * 180;
       if (v._sh !== shadows) { v._sh = shadows; v.group.traverse((o) => { if (o.isMesh) o.castShadow = shadows; }); }
       // responders lifecycle

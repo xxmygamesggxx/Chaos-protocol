@@ -115,8 +115,8 @@ export class Tsunami {
     this.power = power;
     this.name = 'TSUNAMI';
     this.H0 = 22 * power * Math.sqrt(game.settings.intensity);
-    this.x = CITY.SEA_X + 900;
-    this.speed = 34;
+    this.x = CITY.SEA_X + 380;
+    this.speed = 38;
     this.t = 0;
     this.stopX = Math.max(CITY.RIVER_X1 + 40, (target ? target.x : -200) - 250);
     this.reach = this.x - this.stopX;

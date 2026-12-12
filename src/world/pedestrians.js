@@ -76,6 +76,8 @@ export class PedestrianManager {
     this.peds = [];
     this.free = [];
     for (let i = MAX - 1; i >= 0; i--) this.free.push(i);
+    this.hw = 0;
+    for (const m of [this.mHead, this.mHair, this.mTorso, this.mArm, this.mHand, this.mLeg, this.mShoe]) m.count = 0;
     this.time = 0;
   }
 
@@ -95,6 +97,12 @@ export class PedestrianManager {
   spawn(role, pos, opts = {}) {
     const slot = this.free.pop();
     if (slot === undefined) return null;
+    // draw only up to the highest slot in use (hidden slots still cost vertex work)
+    if (slot + 1 > (this.hw || 0)) {
+      this.hw = slot + 1;
+      for (const m of [this.mHead, this.mHair, this.mTorso]) m.count = this.hw;
+      for (const m of [this.mArm, this.mHand, this.mLeg, this.mShoe]) m.count = this.hw * 2;
+    }
     const p = {
       slot, role, pos: pos.clone(), vel: new THREE.Vector3(), heading: Math.random() * Math.PI * 2,
       state: 'walk', phase: Math.random() * 10, speed: 1.1 + Math.random() * 0.5, t: 0,

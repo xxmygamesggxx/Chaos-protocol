@@ -48,6 +48,7 @@ export class DebrisManager {
     this.fr = new Float32Array(MAX_FRAG * 3); this.fw = new Float32Array(MAX_FRAG * 3);
     this.fs = new Float32Array(MAX_FRAG); this.fl = new Float32Array(MAX_FRAG);
     this.fHead = 0;
+    this.frag.count = 0;
     for (let i = 0; i < MAX_FRAG; i++) this.frag.setMatrixAt(i, ZERO);
 
     // glass shards
@@ -62,6 +63,7 @@ export class DebrisManager {
     this.gr = new Float32Array(MAX_GLASS * 3); this.gw = new Float32Array(MAX_GLASS * 3);
     this.gs = new Float32Array(MAX_GLASS); this.gl = new Float32Array(MAX_GLASS);
     this.gHead = 0;
+    this.glass.count = 0;
     for (let i = 0; i < MAX_GLASS; i++) this.glass.setMatrixAt(i, ZERO);
 
     this.meshBodies = []; // detached attachments & misc object bodies
@@ -168,6 +170,7 @@ export class DebrisManager {
     const maxF = Math.min(MAX_FRAG, this.game.renderer.quality?.fragments ?? MAX_FRAG);
     for (let k = 0; k < count; k++) {
       const i = this.fHead; this.fHead = (this.fHead + 1) % maxF;
+      if (i + 1 > this.frag.count) this.frag.count = i + 1;
       this.fp[i * 3] = center.x + (Math.random() - 0.5) * size.x;
       this.fp[i * 3 + 1] = center.y + (Math.random() - 0.5) * size.y;
       this.fp[i * 3 + 2] = center.z + (Math.random() - 0.5) * size.z;
@@ -190,6 +193,7 @@ export class DebrisManager {
     count = Math.ceil(count * mult);
     for (let k = 0; k < count; k++) {
       const i = this.gHead; this.gHead = (this.gHead + 1) % MAX_GLASS;
+      if (i + 1 > this.glass.count) this.glass.count = i + 1;
       // spawn on the faces of the cell
       const face = Math.floor(Math.random() * 4);
       const ox = face < 2 ? (face ? 0.5 : -0.5) * size.x : (Math.random() - 0.5) * size.x;
@@ -246,6 +250,7 @@ export class DebrisManager {
     for (let i = 0; i < MAX_FRAG; i++) { this.fl[i] = 0; this.frag.setMatrixAt(i, ZERO); }
     for (let i = 0; i < MAX_GLASS; i++) { this.gl[i] = 0; this.glass.setMatrixAt(i, ZERO); }
     this.frag.instanceMatrix.needsUpdate = true; this.glass.instanceMatrix.needsUpdate = true;
+    this.frag.count = 0; this.glass.count = 0; this.fHead = 0; this.gHead = 0;
   }
 
   // gravitational / wind / blast push helpers

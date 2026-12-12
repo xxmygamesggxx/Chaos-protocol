@@ -13,7 +13,7 @@ export const MODES = [
 export const QUALITY_PRESETS = {
   low: { pixelRatio: 0.75, shadows: true, shadowSize: 1024, ao: false, bloom: true, debris: 140, fragments: 500, particles: 0.5, lens: true },
   medium: { pixelRatio: 1.0, shadows: true, shadowSize: 2048, ao: false, bloom: true, debris: 260, fragments: 900, particles: 0.8, lens: true },
-  high: { pixelRatio: 1.25, shadows: true, shadowSize: 4096, ao: true, bloom: true, debris: 420, fragments: 1400, particles: 1.0, lens: true },
+  high: { pixelRatio: 1.25, shadows: true, shadowSize: 4096, ao: false, bloom: true, debris: 420, fragments: 1400, particles: 1.0, lens: true },
   ultra: { pixelRatio: 2.0, shadows: true, shadowSize: 4096, ao: true, bloom: true, debris: 650, fragments: 2000, particles: 1.0, lens: true },
 };
 

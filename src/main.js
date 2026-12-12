@@ -359,6 +359,9 @@ class Game {
   }
 
   repairCity() {
+    // water would immediately re-damage the rebuilt facades: recede it first
+    for (let k = this.disasters.length - 1; k >= 0; k--) if (this.disasters[k].name === 'TSUNAMI') { this.disasters[k].dispose(); this.disasters.splice(k, 1); }
+    this.flood.set(Infinity, -10);
     this.buildings.repairAll(false);
     for (const n of this.city.nodes) n.blocked = false;
     this.fx.extinguish(new THREE.Vector3(), 1e6, 1e6);
