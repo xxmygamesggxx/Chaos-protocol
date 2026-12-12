@@ -16,6 +16,14 @@ npm run dev        # http://localhost:5173
 npm run build      # static build in dist/ (relative paths, host anywhere)
 ```
 
+### GitHub Pages
+
+The repository includes `.github/workflows/pages.yml`, which builds the game and deploys
+`dist/`. In the repository go to **Settings → Pages** and set **Source** to
+**GitHub Actions**. The site then redeploys on every push to `main` or to the
+development branch. Serving the repository files directly does not work, because the
+source has to be built by Vite first.
+
 You need a desktop browser with WebGL2 and a mouse. Click the view to capture the
 mouse. If pointer lock is unavailable, hold the right mouse button to look around.
 

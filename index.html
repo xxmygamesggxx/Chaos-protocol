@@ -171,6 +171,15 @@
 
   <div id="resume" class="hidden">Click to resume</div>
 
+  <script>
+    // If the game script cannot load at all (e.g. the unbuilt source is being served), say so instead of hanging.
+    window.addEventListener('error', function (e) {
+      if (window.__chaos) return;
+      if (e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return; // ignore fonts/styles
+      var t = document.getElementById('loadtext');
+      if (t) t.innerHTML = '<span style="color:#ff8a80">The game failed to load. If this is a GitHub Page, it must be deployed from the built <code>dist</code> folder (see README).</span>';
+    }, true);
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
