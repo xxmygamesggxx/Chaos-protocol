@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHAOS PROTOCOL</title>
+  <meta name="claude:search" content="CHAOS PROTOCOL is a first-person 3D destruction sandbox game in the browser. The player explores a large modern city and uses the CHAOS GUN to unleash black holes, tornadoes, tsunamis, meteors, explosions and a disintegrator beam on fully destructible buildings, vehicles and props. Dark cinematic look with a futuristic HUD, similar to physics sandbox and disaster simulator games." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="loading">
+    <div class="load-inner">
+      <div class="logo">CHAOS<b>PROTOCOL</b></div>
+      <div class="bar"><i id="loadbar"></i></div>
+      <div id="loadtext">Initialising…</div>
+    </div>
+  </div>
+
+  <div id="menu" class="screen hidden">
+    <div class="menu-shade"></div>
+    <div class="menu-left">
+      <div class="logo big">CHAOS<b>PROTOCOL</b></div>
+      <p class="tag">A fully destructible city. One weapon. Seven disasters.</p>
+      <nav class="menu-nav">
+        <button data-act="play" class="primary">Play</button>
+        <button data-act="settings">Settings</button>
+        <button data-act="controls">Controls</button>
+        <button data-act="credits">Credits</button>
+      </nav>
+    </div>
+    <div class="menu-foot">Three.js · Rapier physics · Blender assets · Procedural audio</div>
+  </div>
+
+  <div id="pause" class="screen hidden">
+    <div class="pause-box">
+      <h2>Paused</h2>
+      <nav class="menu-nav">
+        <button data-act="resume" class="primary">Resume</button>
+        <button data-act="sandbox">Sandbox controls</button>
+        <button data-act="settings">Settings</button>
+        <button data-act="controls">Controls</button>
+        <button data-act="mainmenu">Main menu</button>
+      </nav>
+    </div>
+  </div>
+
+  <div id="panel-settings" class="panel hidden">
+    <h2>Settings</h2>
+    <div class="grid">
+      <label>Graphics quality
+        <select id="set-quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select>
+      </label>
+      <label>Destruction detail
+        <select id="set-dq"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+      </label>
+      <label>Debris limit <output id="o-debris"></output><input id="set-debris" type="range" min="60" max="1000" step="20" /></label>
+      <label>Disaster intensity <output id="o-int"></output><input id="set-int" type="range" min="0.25" max="2.5" step="0.05" /></label>
+      <label>Black hole duration (s) <output id="o-bh"></output><input id="set-bh" type="range" min="5" max="60" step="1" /></label>
+      <label>Tornado duration (s) <output id="o-tor"></output><input id="set-tor" type="range" min="10" max="120" step="5" /></label>
+      <label>Field of view <output id="o-fov"></output><input id="set-fov" type="range" min="60" max="105" step="1" /></label>
+      <label>Mouse sensitivity <output id="o-sens"></output><input id="set-sens" type="range" min="0.2" max="3" step="0.05" /></label>
+      <label>Master volume <output id="o-vol"></output><input id="set-vol" type="range" min="0" max="1" step="0.01" /></label>
+      <label>Music volume <output id="o-mus"></output><input id="set-mus" type="range" min="0" max="1" step="0.01" /></label>
+      <label>Traffic density <output id="o-traffic"></output><input id="set-traffic" type="range" min="0" max="2" step="0.1" /></label>
+      <label class="check"><input id="set-peds" type="checkbox" /> Pedestrians</label>
+      <label class="check"><input id="set-invert" type="checkbox" /> Invert mouse Y</label>
+      <label class="check"><input id="set-fps" type="checkbox" /> Show FPS</label>
+    </div>
+    <div class="row"><button data-act="resetsettings">Restore defaults</button><button data-act="back" class="primary">Back</button></div>
+  </div>
+
+  <div id="panel-controls" class="panel hidden">
+    <h2>Controls</h2>
+    <div class="keys">
+      <div><kbd>W A S D</kbd><span>Move</span></div>
+      <div><kbd>Mouse</kbd><span>Look / aim</span></div>
+      <div><kbd>Left click</kbd><span>Fire (hold for Disintegrator)</span></div>
+      <div><kbd>1 – 7</kbd><span>Select Chaos Gun mode</span></div>
+      <div><kbd>Mouse wheel</kbd><span>Cycle modes</span></div>
+      <div><kbd>Shift</kbd><span>Sprint (fly faster)</span></div>
+      <div><kbd>Space</kbd><span>Jump / fly up</span></div>
+      <div><kbd>C</kbd><span>Fly down</span></div>
+      <div><kbd>F</kbd><span>Toggle flight mode</span></div>
+      <div><kbd>Z / X</kbd><span>Decrease / increase power (size)</span></div>
+      <div><kbd>[ / ]</kbd><span>Decrease / increase duration</span></div>
+      <div><kbd>Tab</kbd><span>Spawner object menu</span></div>
+      <div><kbd>Q / E</kbd><span>Rotate spawn preview</span></div>
+      <div><kbd>Shift + click</kbd><span>Spawn a group (Spawner)</span></div>
+      <div><kbd>B</kbd><span>Sandbox panel (time, weather, repair)</span></div>
+      <div><kbd>T</kbd><span>Toggle slow motion</span></div>
+      <div><kbd>L</kbd><span>Call a lightning strike at aim</span></div>
+      <div><kbd>H</kbd><span>Hide / show HUD</span></div>
+      <div><kbd>Esc</kbd><span>Pause</span></div>
+    </div>
+    <div class="row"><button data-act="back" class="primary">Back</button></div>
+  </div>
+
+  <div id="panel-credits" class="panel hidden">
+    <h2>Credits</h2>
+    <div class="credits">
+      <p><b>CHAOS PROTOCOL</b> — a destruction sandbox.</p>
+      <p>Rendering: three.js (WebGL, PBR, GTAO, bloom, SMAA, custom colour grading &amp; gravitational lensing).</p>
+      <p>Physics: Rapier rigid-body engine, custom voxel structural solver.</p>
+      <p>3D assets: modelled procedurally with Blender's Python API and exported as glTF (see <code>blender/build_assets.py</code>).</p>
+      <p>Textures and every sound effect are generated procedurally at runtime.</p>
+      <p>Typeface: Rajdhani.</p>
+    </div>
+    <div class="row"><button data-act="back" class="primary">Back</button></div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="hitmarker"></div>
+    <div id="topleft">
+      <div class="mode-name" id="hud-mode">BLACK HOLE</div>
+      <div class="mode-desc" id="hud-desc"></div>
+      <div class="params" id="hud-params"></div>
+    </div>
+    <div id="disasters"></div>
+    <div id="stats">
+      <div><span>City destroyed</span><b id="st-pct">0%</b></div>
+      <div><span>Buildings</span><b id="st-bld">0</b></div>
+      <div><span>Vehicles</span><b id="st-veh">0</b></div>
+      <div><span>Spawned</span><b id="st-spw">0</b></div>
+      <div><span>Disasters</span><b id="st-dis">0</b></div>
+    </div>
+    <div id="bottom">
+      <div id="modebar"></div>
+      <div id="energy"><div class="lab">ENERGY</div><div class="track"><i id="energy-fill"></i></div><div id="energy-num">100</div></div>
+    </div>
+    <div id="toasts"></div>
+    <div id="hint"></div>
+    <div id="fps"></div>
+    <div id="timebadge"></div>
+  </div>
+
+  <div id="sandbox" class="panel hidden">
+    <h2>Sandbox</h2>
+    <div class="grid">
+      <label>Time of day <output id="o-tod"></output><input id="sb-tod" type="range" min="0" max="24" step="0.05" /></label>
+      <label>Day speed <output id="o-dsp"></output><input id="sb-dsp" type="range" min="0" max="20" step="0.5" /></label>
+      <label>Simulation speed <output id="o-sim"></output><input id="sb-sim" type="range" min="0.05" max="2" step="0.05" /></label>
+      <label>Disaster intensity <output id="o-sbint"></output><input id="sb-int" type="range" min="0.25" max="2.5" step="0.05" /></label>
+      <div class="weather"><span>Weather</span>
+        <div class="seg" id="sb-weather">
+          <button data-w="clear">Clear</button><button data-w="cloudy">Cloudy</button><button data-w="rain">Rain</button><button data-w="storm">Storm</button><button data-w="fog">Fog</button>
+        </div>
+      </div>
+      <label class="check"><input id="sb-inf" type="checkbox" /> Infinite energy</label>
+      <label class="check"><input id="sb-cycle" type="checkbox" /> Day/night cycle</label>
+    </div>
+    <div class="row wrap">
+      <button data-act="lightning">Lightning strike</button>
+      <button data-act="repair">Repair &amp; rebuild city</button>
+      <button data-act="resetcity" class="danger">Reset entire city</button>
+      <button data-act="closesandbox" class="primary">Close</button>
+    </div>
+    <div class="statgrid" id="sb-stats"></div>
+  </div>
+
+  <div id="spawnmenu" class="panel hidden">
+    <h2>Spawner</h2>
+    <div id="spawn-cats"></div>
+    <div class="row"><span class="muted">Click an object, then aim and left-click to place. Q/E rotates. Shift+click spawns a group.</span><button data-act="closespawn" class="primary">Done</button></div>
+  </div>
+
+  <div id="resume" class="hidden">Click to resume</div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

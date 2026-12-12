@@ -1,0 +1,87 @@
+// Thin wrapper around Rapier: fixed-step simulation, collider ownership, force fields.
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as THREE from 'three';
+
+export { RAPIER };
+
+export class Physics {
+  async init() {
+    await RAPIER.init();
+    this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    this.world.integrationParameters.numSolverIterations = 4;
+    this.eventQueue = new RAPIER.EventQueue(true);
+    this.owners = new Map(); // collider handle -> owner object {type, ...}
+    this.dynamicBodies = new Set(); // owners with .body that can be pushed by force fields
+    this.acc = 0;
+    this.step = 1 / 60;
+    this.contactHandlers = [];
+    this._v = new THREE.Vector3();
+    this.rayCache = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+  }
+
+  register(collider, owner) { this.owners.set(collider.handle, owner); }
+  unregister(collider) { this.owners.delete(collider.handle); }
+  ownerOf(handle) { return this.owners.get(handle); }
+
+  removeCollider(collider) {
+    if (!collider) return;
+    this.owners.delete(collider.handle);
+    try { this.world.removeCollider(collider, false); } catch (e) { /* already removed */ }
+  }
+
+  removeBody(body) {
+    if (!body) return;
+    const n = body.numColliders();
+    for (let i = 0; i < n; i++) this.owners.delete(body.collider(i).handle);
+    try { this.world.removeRigidBody(body); } catch (e) { /* ignore */ }
+  }
+
+  onContactForce(fn) { this.contactHandlers.push(fn); }
+
+  update(dt, timeScale = 1) {
+    this.acc += Math.min(dt, 0.1) * timeScale;
+    let steps = 0;
+    this.world.timestep = this.step;
+    while (this.acc >= this.step && steps < 3) {
+      this.world.step(this.eventQueue);
+      this.eventQueue.drainContactForceEvents((ev) => {
+        const a = this.owners.get(ev.collider1());
+        const b = this.owners.get(ev.collider2());
+        const f = ev.totalForceMagnitude();
+        for (const h of this.contactHandlers) h(a, b, f, ev);
+      });
+      this.acc -= this.step;
+      steps++;
+    }
+    if (steps === 3) this.acc = 0;
+    return steps;
+  }
+
+  // Raycast returning {point, normal, owner, toi}
+  raycast(origin, dir, maxToi = 2000, excludeGroupsMask = null, filterPredicate = null) {
+    const ray = this.rayCache;
+    ray.origin.x = origin.x; ray.origin.y = origin.y; ray.origin.z = origin.z;
+    ray.dir.x = dir.x; ray.dir.y = dir.y; ray.dir.z = dir.z;
+    const hit = this.world.castRayAndGetNormal(ray, maxToi, true, undefined, excludeGroupsMask ?? undefined, undefined, undefined,
+      filterPredicate ? (c) => filterPredicate(this.owners.get(c.handle)) : undefined);
+    if (!hit) return null;
+    const toi = hit.timeOfImpact ?? hit.toi;
+    return {
+      toi,
+      point: new THREE.Vector3(origin.x + dir.x * toi, origin.y + dir.y * toi, origin.z + dir.z * toi),
+      normal: new THREE.Vector3(hit.normal.x, hit.normal.y, hit.normal.z),
+      owner: this.owners.get(hit.collider.handle),
+      collider: hit.collider,
+    };
+  }
+
+  // Collect owners whose colliders intersect a sphere
+  queryOwnersSphere(center, radius, cb) {
+    const shape = new RAPIER.Ball(radius);
+    this.world.intersectionsWithShape(center, { x: 0, y: 0, z: 0, w: 1 }, shape, (c) => {
+      const o = this.owners.get(c.handle);
+      if (o) cb(o, c);
+      return true;
+    });
+  }
+}
