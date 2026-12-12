@@ -234,6 +234,9 @@ export class Renderer {
     this.envRT = this.pmrem.fromScene(this.envScene, 0, 1, 2000);
     this.scene.environment = this.envRT.texture;
     this.gunScene.environment = this.envRT.texture;
+    // the Sky shader is unclamped HDR: scale image-based lighting down to match the sun
+    this.scene.environmentIntensity = 0.4;
+    this.gunScene.environmentIntensity = 0.45;
   }
 
   setBlackHoles(list) {
