@@ -304,7 +304,10 @@ class Game {
   onContact(a, b, force) {
     if (!a || !b) return;
     const pairs = [[a, b], [b, a]];
+    const ph = this.physics;
     for (const [m, o] of pairs) {
+      // an earlier handler may have removed either body (fracture, explosion, consumption)
+      if (m.dead || o.dead || (m.body && !ph.alive(m.body)) || (o.body && !ph.alive(o.body))) continue;
       if (m.type === 'debris' || m.type === 'dprop' || m.type === 'vehicle' || m.type === 'meshbody') {
         const lv = m.body.linvel();
         const speed = Math.hypot(lv.x, lv.y, lv.z);

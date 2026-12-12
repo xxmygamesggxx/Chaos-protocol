@@ -230,6 +230,8 @@ export class DebrisManager {
   }
 
   removeMeshBody(item, hide = false) {
+    if (item.dead) return;
+    item.dead = true;
     const k = this.meshBodies.indexOf(item);
     if (k >= 0) this.meshBodies.splice(k, 1);
     this.game.physics.dynamicBodies.delete(item);

@@ -138,6 +138,8 @@ export class VehicleManager {
   }
 
   removeVehicle(v) {
+    if (v.dead) return;
+    v.dead = true;
     const k = this.list.indexOf(v);
     if (k >= 0) this.list.splice(k, 1);
     this.game.physics.dynamicBodies.delete(v);
@@ -481,7 +483,6 @@ export class VehicleManager {
   vaporize(v) {
     this.game.fx.disintegrate(v.group.position, new THREE.Vector3(2, 1.5, 4.5));
     if (v.state !== 'wreck') this.game.stats.vehiclesDestroyed++;
-    v.dead = true;
     this.removeVehicle(v);
   }
 

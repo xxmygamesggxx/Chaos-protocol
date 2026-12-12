@@ -39,6 +39,9 @@ export class Physics {
     this.world.removeRigidBody(body);
   }
 
+  // true while a rigid body is still part of the world (safe to query)
+  alive(body) { return !!body && !!this.world.getRigidBody(body.handle); }
+
   onContactForce(fn) { this.contactHandlers.push(fn); }
 
   update(dt, timeScale = 1) {

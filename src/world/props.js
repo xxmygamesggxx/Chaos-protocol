@@ -148,6 +148,8 @@ export class PropManager {
   }
 
   removeDynamic(item) {
+    if (item.dead) return;
+    item.dead = true;
     const k = this.dynamic.indexOf(item);
     if (k >= 0) this.dynamic.splice(k, 1);
     this.game.physics.dynamicBodies.delete(item);
@@ -163,8 +165,8 @@ export class PropManager {
   }
 
   destroyDynamic(item) {
-    if (item.dead) return;
-    item.dead = true;
+    if (item.dead || item.destroyed) return;
+    item.destroyed = true;
     const t = item.body.translation();
     const pos = new THREE.Vector3(t.x, t.y, t.z);
     if (item.def.explosive) {
@@ -183,6 +185,7 @@ export class PropManager {
   }
 
   vaporizeDynamic(item) {
+    if (item.dead) return;
     const t = item.body.translation();
     this.game.fx.disintegrate(new THREE.Vector3(t.x, t.y, t.z), new THREE.Vector3(item.def.half[0] * 2, item.def.half[1] * 2, item.def.half[2] * 2));
     this.removeDynamic(item);

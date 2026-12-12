@@ -105,6 +105,7 @@ export class BuildingManager {
     this.glassCooldown = 0;
     this.crackCooldown = 0;
     this.collapseCooldown = 0;
+    this.budget = { rigid: 90, frag: 500, fx: 40 };
   }
 
   add(opts) {
@@ -344,17 +345,23 @@ export class BuildingManager {
       const q = this.game.settings.destructionQuality;
       const pieces = mode === 'crush' ? 1 : (q === 'low' ? 1 : q === 'medium' ? 2 : 3);
       const sub = new THREE.Vector3(s.cell.x / 2, s.cell.y / 2, s.cell.z / 2);
-      for (let k = 0; k < pieces; k++) {
+      // per-frame budgets keep huge impacts from stalling: overflow cells crumble to fragments
+      const rigid = this.budget.rigid > 0 ? pieces : 0;
+      this.budget.rigid -= rigid;
+      for (let k = 0; k < rigid; k++) {
         const scale = pieces === 1 ? 0.45 : 0.3 + Math.random() * 0.15;
         const half = new THREE.Vector3(sub.x * scale * (0.7 + Math.random() * 0.6), sub.y * scale * (0.7 + Math.random() * 0.6), sub.z * scale * (0.7 + Math.random() * 0.6));
         const pos = c.clone().add(new THREE.Vector3((Math.random() - 0.5) * s.cell.x * 0.6, (Math.random() - 0.5) * s.cell.y * 0.6, (Math.random() - 0.5) * s.cell.z * 0.6));
         const vel = dir.clone().multiplyScalar(power * (0.5 + Math.random())).add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3));
         debris.spawnBlock(pos, half, style === STYLE.GLASS || style === STYLE.DARKGLASS ? STYLE.CONCRETE : style, vel, { damage: 0.7 });
       }
-      const fq = q === 'low' ? 4 : q === 'medium' ? 7 : 11;
-      debris.fragments(c, s.cell, dir, power, fq);
-      this.game.fx.dust(c, Math.max(s.cell.x, s.cell.y) * 0.9, mode === 'crush' ? 2 : 1);
-      if (GLASSY.has(style) && s.hp[i] > -999) debris.glassBurst(c, s.cell, from, 6);
+      const fq = (q === 'low' ? 4 : q === 'medium' ? 7 : 11) + (rigid ? 0 : 4);
+      if (this.budget.frag > 0) { debris.fragments(c, s.cell, dir, power, fq); this.budget.frag -= fq; }
+      if (this.budget.fx > 0) {
+        this.budget.fx--;
+        this.game.fx.dust(c, Math.max(s.cell.x, s.cell.y) * (rigid ? 0.9 : 1.4), mode === 'crush' ? 2 : 1);
+        if (GLASSY.has(style) && s.hp[i] > -999) debris.glassBurst(c, s.cell, from, 6);
+      }
       if (this.crackCooldown <= 0) { this.game.audio.play('concrete', c, { volume: 0.8 }); this.crackCooldown = 0.05; }
     } else if (mode === 'vaporize') {
       this.game.fx.disintegrate(c, s.cell);
@@ -564,6 +571,7 @@ export class BuildingManager {
   }
 
   update(dt) {
+    const b = this.budget; b.rigid = 90; b.frag = 500; b.fx = 40;
     this.glassCooldown -= dt; this.crackCooldown -= dt; this.collapseCooldown -= dt;
     // structural solve (budgeted)
     let n = 0;
