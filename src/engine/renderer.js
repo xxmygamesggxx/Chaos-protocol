@@ -90,6 +90,7 @@ export class Renderer {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 0.9;
     r.outputColorSpace = THREE.SRGBColorSpace;
+    r.info.autoReset = false;
     container.appendChild(r.domElement);
 
     this.scene = new THREE.Scene();
@@ -263,6 +264,7 @@ export class Renderer {
   }
 
   render() {
+    this.renderer.info.reset();
     this.composer.render();
   }
 }
