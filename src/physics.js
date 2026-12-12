@@ -15,6 +15,7 @@ export class Physics {
     this.acc = 0;
     this.step = 1 / 60;
     this.contactHandlers = [];
+    this.pending = [];
     this._v = new THREE.Vector3();
     this.rayCache = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
   }
@@ -26,14 +27,16 @@ export class Physics {
   removeCollider(collider) {
     if (!collider) return;
     this.owners.delete(collider.handle);
-    try { this.world.removeCollider(collider, false); } catch (e) { /* already removed */ }
+    // never remove twice: a Rapier panic inside WASM leaves the world permanently borrowed
+    if (!this.world.getCollider(collider.handle)) return;
+    this.world.removeCollider(collider, false);
   }
 
   removeBody(body) {
-    if (!body) return;
+    if (!body || !this.world.getRigidBody(body.handle)) return;
     const n = body.numColliders();
     for (let i = 0; i < n; i++) this.owners.delete(body.collider(i).handle);
-    try { this.world.removeRigidBody(body); } catch (e) { /* ignore */ }
+    this.world.removeRigidBody(body);
   }
 
   onContactForce(fn) { this.contactHandlers.push(fn); }
@@ -44,16 +47,21 @@ export class Physics {
     this.world.timestep = this.step;
     while (this.acc >= this.step && steps < 3) {
       this.world.step(this.eventQueue);
+      // collect first: handlers create/remove bodies, which must not happen while Rapier iterates
       this.eventQueue.drainContactForceEvents((ev) => {
-        const a = this.owners.get(ev.collider1());
-        const b = this.owners.get(ev.collider2());
-        const f = ev.totalForceMagnitude();
-        for (const h of this.contactHandlers) h(a, b, f, ev);
+        if (this.pending.length < 400) this.pending.push(ev.collider1(), ev.collider2(), ev.totalForceMagnitude());
       });
       this.acc -= this.step;
       steps++;
     }
     if (steps === 3) this.acc = 0;
+    const pend = this.pending;
+    for (let k = 0; k < pend.length; k += 3) {
+      const a = this.owners.get(pend[k]), b = this.owners.get(pend[k + 1]);
+      if (!a || !b) continue;
+      for (const h of this.contactHandlers) h(a, b, pend[k + 2]);
+    }
+    pend.length = 0;
     return steps;
   }
 

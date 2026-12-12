@@ -197,7 +197,8 @@ export class ChaosGun {
     mesh.add(light);
     this.game.scene.add(mesh);
     const v = dir.multiplyScalar(speed);
-    if (gravity) v.y += 6;
+    // ballistic compensation so arcing charges still land on the crosshair
+    if (gravity) v.y += 0.5 * gravity * (aim.point.distanceTo(start) / speed);
     this.projectiles.push({ mesh, vel: v, gravity, color: new THREE.Color(color), life: 6, onHit, target: aim.point.clone(), bounceless });
   }
 
